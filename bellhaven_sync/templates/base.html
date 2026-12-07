@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}Bellhaven CRM Sync · Review{% endblock %}</title>
+<style>
+  :root { --ink:#1f2328; --muted:#636c76; --line:#d0d7de; --bg:#f6f8fa; --ok:#1a7f37; --bad:#cf222e; --warn:#9a6700; --brand:#2E5D50; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--brand); color:#fff; padding:12px 24px; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+  header a { color:#fff; text-decoration:none; opacity:.85; } header a:hover, header a.on { opacity:1; text-decoration:underline; }
+  header .brand { font-weight:600; opacity:1; font-size:16px; }
+  header form { margin-left:auto; }
+  main { max-width:1180px; margin:0 auto; padding:20px 24px 80px; }
+  .pill { display:inline-block; border-radius:999px; padding:1px 9px; font-size:12px; border:1px solid var(--line); background:#fff; color:var(--muted); text-decoration:none; margin-right:4px; }
+  .pill.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .k-update_fields{background:#ddf4ff;color:#0969da;border-color:#b6e3ff} .k-reparent{background:#fbefff;color:#8250df;border-color:#e8d5ff}
+  .k-chow{background:#fff1e5;color:#bc4c00;border-color:#ffd8b5} .k-mark_duplicate{background:#ffebe9;color:#cf222e;border-color:#ffcecb}
+  .k-create_account{background:#dafbe1;color:#1a7f37;border-color:#aceebb} .k-departed{background:#fff8c5;color:#9a6700;border-color:#f5e0a0}
+  .c-high{color:var(--ok)} .c-medium{color:var(--warn)} .c-low{color:var(--bad)}
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin:14px 0; }
+  .card h3 { margin:0 0 4px; font-size:16px; } .card h3 a { color:var(--ink); text-decoration:none; }
+  .muted { color:var(--muted); } .small { font-size:12px; }
+  table { border-collapse:collapse; width:100%; margin:8px 0; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid #eaeef2; vertical-align:top; }
+  th { font-weight:600; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  .old { color:var(--bad); text-decoration:line-through; } .new { color:var(--ok); font-weight:600; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .notes { margin:8px 0 0; padding-left:18px; }
+  .actions { display:flex; gap:8px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+  .actions input[type=text] { padding:6px 8px; border:1px solid var(--line); border-radius:6px; min-width:260px; }
+  button { padding:6px 14px; border-radius:6px; border:1px solid var(--line); cursor:pointer; font-weight:600; }
+  .approve { background:var(--ok); color:#fff; border-color:var(--ok); } .reject { background:#fff; color:var(--bad); border-color:var(--bad); }
+  .run { background:#fff; color:var(--brand); border-color:#fff; }
+  .flash { padding:10px 14px; border-radius:6px; margin:10px 0; } .flash.ok { background:#dafbe1; } .flash.error { background:#ffebe9; }
+  details summary { cursor:pointer; color:var(--muted); margin-top:8px; }
+  .stats { display:flex; gap:12px; flex-wrap:wrap; margin:6px 0 14px; } .stat { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 14px; }
+  .stat b { display:block; font-size:20px; }
+  code { font-size:12px; background:#eff2f5; padding:1px 4px; border-radius:4px; }
+  .warn { background:#fff8c5; border:1px solid #f5e0a0; border-radius:6px; padding:8px 10px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="{{ url_for('queue') }}">Bellhaven CRM Sync</a>
+  <a href="{{ url_for('queue') }}">Review queue ({{ counts.get('pending', 0) }})</a>
+  <a href="{{ url_for('locations') }}">Locations</a>
+  <a href="{{ url_for('history') }}">Audit log</a>
+  <form method="post" action="{{ url_for('run_now') }}"><button class="run" title="Scrape + match now. Read-only on the CRM.">Run pipeline now</button></form>
+</header>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

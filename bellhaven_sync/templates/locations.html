@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Website locations (run #{{ run.id if run else '-' }})</h2>
+<table class="card">
+  <tr><th>Community</th><th>City</th><th>Classification</th><th>CRM account(s)</th><th>Proposals</th></tr>
+  {% for r in rows %}
+  <tr><td><a href="{{ r.location.url }}" target="_blank">{{ r.name }}</a>{% if not r.location.listed_in_directory %} <span class="pill k-departed">not in directory</span>{% endif %}<br>
+      <span class="small muted">{{ r.location.street }} · {{ r.location.care_offerings|join(', ') }}</span></td>
+    <td>{{ r.city }}, {{ r.state }}</td>
+    <td>{{ CLASS_LABELS.get(r.classification, r.classification) }}</td>
+    <td class="small">{% for a in r.account_ids %}<code>{{ a }}</code>{% if a == r.survivor_id and r.account_ids|length > 1 %} (survivor){% endif %}<br>{% endfor %}</td>
+    <td>{% for k in r.proposal_kinds %}<span class="pill k-{{ k }}">{{ KIND_LABELS.get(k, k) }}</span>{% endfor %}</td></tr>
+  {% endfor %}
+</table>
+<h2>Bellhaven accounts not on the website</h2>
+<table class="card">
+  <tr><th>Account</th><th>Successor at same address</th><th>Proposals</th></tr>
+  {% for a in accts %}<tr><td>{{ a.name }} <code>{{ a.account_id }}</code></td><td>{{ a.successor_id or '—' }}</td>
+    <td>{% for k in a.proposal_kinds %}<span class="pill k-{{ k }}">{{ KIND_LABELS.get(k, k) }}</span>{% endfor %}</td></tr>{% else %}<tr><td colspan="3" class="muted">None</td></tr>{% endfor %}
+</table>
+{% endblock %}

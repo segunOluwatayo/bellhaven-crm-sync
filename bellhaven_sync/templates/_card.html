@@ -1,0 +1,78 @@
+{% set ev = p.evidence %}
+<div class="card" id="{{ p.fingerprint }}">
+  <div>
+    <span class="pill k-{{ p.kind }}">{{ KIND_LABELS.get(p.kind, p.kind) }}</span>
+    <span class="small c-{{ p.confidence }}">● {{ p.confidence }} confidence</span>
+    {% if p.status != 'pending' %}<span class="pill">{{ p.status }}</span>{% endif %}
+    <span class="small muted">· {{ p.fingerprint }}</span>
+  </div>
+  <h3><a href="{{ url_for('detail', fp=p.fingerprint) }}">{{ p.title }}</a></h3>
+  <div>{{ p.summary }}</div>
+
+  {% if p.account_id %}
+  <div class="small muted" style="margin-top:6px">CRM account <code>{{ p.account_id }}</code>
+    {% if crm_link(p.account_id) %}· <a href="{{ crm_link(p.account_id) }}" target="_blank">open in CRM browser</a>{% endif %}
+    {% if ev.location %}· website: <a href="{{ ev.location.url }}" target="_blank">{{ ev.location.url }}</a>{% endif %}</div>
+  {% elif ev.location %}
+  <div class="small muted" style="margin-top:6px">website: <a href="{{ ev.location.url }}" target="_blank">{{ ev.location.url }}</a>
+    {% if not ev.location.listed_in_directory %}<b>(not in the communities directory; found via {{ ev.location.found_via|join(', ') }})</b>{% endif %}</div>
+  {% endif %}
+
+  <table>
+    <tr><th style="width:24%">Proposed write</th><th>Current CRM value</th><th>New value</th></tr>
+    {% if p.kind in ('create_account', 'chow') %}
+      {% for k, v in p.create_fields.items() if v %}
+      <tr><td>{{ 'new account · ' if p.kind == 'chow' else '' }}{{ k }}</td><td class="muted">—</td><td class="new">{{ v }}</td></tr>
+      {% endfor %}
+      {% if p.kind == 'chow' %}<tr><td>old account · chow_current_account</td><td class="old">{{ p.before.chow_current_account or '(empty)' }}</td><td class="new">id of the new account</td></tr>
+      <tr><td colspan="3" class="small muted">No other field on the old account is touched (SOP: billing needs it preserved).</td></tr>{% endif %}
+    {% else %}
+      {% for k, v in p.changes.items() %}
+      <tr><td>{{ k }}</td><td class="old">{{ p.before.get(k) or '(empty)' }}</td><td class="new">{{ v }}{% if k in ('parent_id','duplicate_of_account','chow_current_account') %}
+        <span class="small muted">{% if k == 'parent_id' %}(Bellhaven Senior Living){% elif ev.survivor %}({{ ev.survivor.name }}){% elif ev.successor %}({{ ev.successor.name }}){% endif %}</span>{% endif %}</td></tr>
+      {% endfor %}
+      {% if p.note_append %}<tr><td>note (appended)</td><td class="muted">{{ ev.account.note if ev.account else '' }}</td><td class="new">{{ p.note_append }}</td></tr>{% endif %}
+    {% endif %}
+  </table>
+
+  {% if ev.notes %}<ul class="notes">{% for n in ev.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+
+  <details {% if open_evidence %}open{% endif %}>
+    <summary>Evidence: website vs CRM</summary>
+    {% if ev.rows %}
+    <table>
+      <tr><th style="width:16%">Signal</th><th>Website</th><th>CRM ({{ ev.account.name if ev.account else '' }})</th><th style="width:6%"></th></tr>
+      {% for r in ev.rows %}
+      <tr><td>{{ r.field }}</td><td>{{ r.website }}</td><td>{{ r.crm }}{% if r.detail %} <span class="small muted">· {{ r.detail }}</span>{% endif %}</td>
+        <td>{% if r.ok is true %}<span class="ok">✓</span>{% elif r.ok is false %}<span class="bad">✗</span>{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+    {% for c in ev.candidates or [] %}
+      <div class="warn"><b>Candidate considered:</b> {{ c.account.name }} <code>{{ c.account.account_id }}</code> — {{ c.account.billing_street }}, {{ c.account.billing_city }}, {{ c.account.billing_state }} {{ c.account.billing_zip }} · parent: {{ c.account.parent_name or '(none)' }}</div>
+    {% endfor %}
+    {% for label, a in [('Account', ev.account), ('Surviving account', ev.survivor), ('Successor account', ev.successor)] if a %}
+      <div class="small" style="margin-top:6px"><b>{{ label }}:</b> {{ a.name }} <code>{{ a.account_id }}</code> · {{ a.billing_street }}, {{ a.billing_city }}, {{ a.billing_state }} {{ a.billing_zip }}
+        · {{ a.care_type }} · {{ a.status }} · parent: {{ a.parent_name or '(none)' }} · revenue ${{ '{:,.0f}'.format(a.lifetime_revenue or 0) }} · AR ${{ '{:,.0f}'.format(a.outstanding_ar or 0) }}
+        {% if crm_link(a.account_id) %}· <a href="{{ crm_link(a.account_id) }}" target="_blank">CRM</a>{% endif %}</div>
+    {% endfor %}
+  </details>
+
+  {% if p.error %}<div class="flash error">Last attempt failed: {{ p.error }}</div>{% endif %}
+  {% if p.status in ('pending', 'failed') %}
+  <div class="actions">
+    <form method="post" action="{{ url_for('approve', fp=p.fingerprint) }}" style="display:contents">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <input type="text" name="note" placeholder="Reviewer note (optional)">
+      <button class="approve">Approve &amp; write to CRM</button>
+    </form>
+    <form method="post" action="{{ url_for('reject', fp=p.fingerprint) }}" style="display:contents">
+      <input type="hidden" name="next" value="{{ request.full_path }}">
+      <button class="reject">Reject</button>
+    </form>
+  </div>
+  {% elif p.decided_at %}
+  <div class="small muted" style="margin-top:8px">{{ p.status|capitalize }} by {{ p.decided_by }} at {{ p.decided_at }}{% if p.reviewer_note %} · “{{ p.reviewer_note }}”{% endif %}
+    {% if p.result and p.result.created_account_id %} · new account <code>{{ p.result.created_account_id }}</code>{% if crm_link(p.result.created_account_id) %} <a href="{{ crm_link(p.result.created_account_id) }}" target="_blank">open</a>{% endif %}{% endif %}</div>
+  {% endif %}
+</div>

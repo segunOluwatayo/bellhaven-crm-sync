@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block body %}
+<h2>Audit log</h2>
+<table class="card">
+  <tr><th>When</th><th>Decision</th><th>Proposal</th><th>Detail</th></tr>
+  {% for e in entries %}<tr><td class="small">{{ e.at }}</td><td>{{ e.action }}</td><td><a href="{{ url_for('detail', fp=e.fingerprint) }}"><code>{{ e.fingerprint }}</code></a></td><td class="small"><code>{{ e.detail }}</code></td></tr>
+  {% else %}<tr><td colspan="4" class="muted">No decisions yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

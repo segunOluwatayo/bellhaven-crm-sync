@@ -1,0 +1,4 @@
+# Alternative to GitHub Actions: run on the same box as the review app so both
+# share data/sync.db. Daily at 06:30 server time. The pipeline is read-only on
+# the CRM; approvals in the review app are the only writes.
+30 6 * * * cd /opt/bellhaven-crm-sync && .venv/bin/python -m bellhaven_sync run >> logs/sync.log 2>&1

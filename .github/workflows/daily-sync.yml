@@ -1,0 +1,74 @@
+# Daily Bellhaven -> CRM ownership sync.
+#
+# The job only *proposes* changes (scrape + match + queue). It never writes to the
+# CRM; writes happen in the review app after a human approves them.
+#
+# State (the proposal queue and every past decision) lives in SQLite. To keep
+# re-runs idempotent across ephemeral runners, the DB is restored from / saved to
+# an orphan `sync-state` branch. In production we'd point SYNC_DB_PATH at shared
+# storage (or swap SQLite for Postgres) used by both this job and the review app.
+name: Daily Bellhaven CRM sync
+
+on:
+  schedule:
+    - cron: "30 10 * * *"   # 10:30 UTC daily (~05:30/06:30 US Eastern), before reps start
+  workflow_dispatch: {}
+
+concurrency:
+  group: bellhaven-crm-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - name: Restore sync state
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin sync-state 2>/dev/null; then
+            git show origin/sync-state:sync.db > data/sync.db
+            echo "Restored state from sync-state branch"
+          else
+            echo "No previous state; first run"
+          fi
+
+      - name: Run pipeline (read-only on the CRM)
+        env:
+          CRM_API_TOKEN: ${{ secrets.CRM_API_TOKEN }}
+          CRM_BASE_URL: ${{ vars.CRM_BASE_URL || 'https://analyst-assessment-production.up.railway.app/api/v1' }}
+          WEBSITE_URL: ${{ vars.WEBSITE_URL || 'https://analyst-assessment-production.up.railway.app' }}
+        run: python -m bellhaven_sync run | tee run-summary.json
+
+      - name: Persist sync state
+        run: |
+          cp data/sync.db /tmp/sync.db
+          git config user.name "bellhaven-sync-bot"
+          git config user.email "bellhaven-sync-bot@users.noreply.github.com"
+          git checkout --orphan sync-state-tmp
+          git rm -rf --quiet . || true
+          cp /tmp/sync.db sync.db
+          git add sync.db
+          git commit -m "sync state $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push --force origin HEAD:sync-state
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: run-summary
+          path: run-summary.json

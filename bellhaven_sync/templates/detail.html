@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block body %}
+<a href="{{ url_for('queue') }}">← back to queue</a>
+{% set open_evidence = True %}
+{% include "_card.html" %}
+<details><summary>Raw proposal JSON</summary><pre class="small">{{ p | tojson(indent=2) }}</pre></details>
+{% endblock %}

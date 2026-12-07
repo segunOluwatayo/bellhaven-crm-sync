@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block body %}
+{% if run %}
+<div class="small muted">Last run #{{ run.id }} finished {{ run.finished_at }} ·
+  {{ run.stats.crawl.locations_found }} website locations ({{ run.stats.crawl.listed_in_directory }} in directory, {{ run.stats.crawl.advertised_count }} advertised) ·
+  {{ run.stats.accounts }} CRM accounts</div>
+<div class="stats">
+  {% for k, v in run.stats.classification.items() %}<div class="stat"><b>{{ v }}</b>{{ CLASS_LABELS.get(k, k) }}</div>{% endfor %}
+</div>
+{% else %}
+<p>No pipeline run yet. Click <b>Run pipeline now</b> (or run <code>python -m bellhaven_sync run</code>).</p>
+{% endif %}
+<div>
+  {% for s in ['pending', 'applied', 'rejected', 'failed', 'superseded', 'all'] %}
+  <a class="pill {{ 'on' if s == status }}" href="{{ url_for('queue', status=s, kind=kind) }}">{{ s }}{% if s != 'all' %} ({{ counts.get(s, 0) }}){% endif %}</a>
+  {% endfor %}
+  &nbsp;|&nbsp;
+  <a class="pill {{ 'on' if not kind }}" href="{{ url_for('queue', status=status) }}">all kinds</a>
+  {% for k, label in KIND_LABELS.items() %}<a class="pill k-{{ k }} {{ 'on' if k == kind }}" href="{{ url_for('queue', status=status, kind=k) }}">{{ label }}</a>{% endfor %}
+</div>
+{% for p in proposals %}{% include "_card.html" %}{% else %}<p class="muted">Nothing here.</p>{% endfor %}
+{% endblock %}
